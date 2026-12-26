@@ -271,10 +271,17 @@ jobs:
 
     - name: Test Docker Compose Stack
       run: |
-        docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d
-        sleep 15
-        curl -f http://localhost:8080/api/actuator/health || exit 1
-        docker compose -f docker-compose.yml -f docker-compose.dev.yml down
+        # Wait until PostgreSQL and the backend report healthy; fail after 180 seconds
+        docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait --wait-timeout 180
+        curl -fsS http://localhost:8080/api/actuator/health
+
+    - name: Show Docker Compose Logs
+      if: failure()
+      run: docker compose -f docker-compose.yml -f docker-compose.dev.yml logs
+
+    - name: Stop Docker Compose Stack
+      if: always()
+      run: docker compose -f docker-compose.yml -f docker-compose.dev.yml down -v
 
     - name: Check Image Sizes
       run: docker images | grep unicloud
