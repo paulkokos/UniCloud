@@ -17,6 +17,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
@@ -63,9 +64,16 @@ class SecurityConfigTest {
     }
 
     @Test
-    void anonymousHealthCheckIsPublic() throws Exception {
+    void anonymousHealthCheckIsPublicAndShowsOnlyTheStatus() throws Exception {
         mockMvc.perform(get(CONTEXT_PATH + "/actuator/health").contextPath(CONTEXT_PATH))
-                .andExpect(status().isOk());
+                .andExpect(status().isOk())
+                .andExpect(content().json("{\"status\":\"UP\"}", JsonCompareMode.STRICT));
+    }
+
+    @Test
+    void anonymousAccessToHealthComponentsIsRefused() throws Exception {
+        mockMvc.perform(get(CONTEXT_PATH + "/actuator/health/db").contextPath(CONTEXT_PATH))
+                .andExpect(status().isForbidden());
     }
 
     @Test
