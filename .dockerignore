@@ -1,0 +1,14 @@
+# Keep the build context small and free of local files and secrets.
+.git
+**/target
+.env
+.env.*
+!.env.template
+logs
+.idea
+.vscode
+*.iml
+.settings
+**/.settings
+**/.classpath
+**/.project
