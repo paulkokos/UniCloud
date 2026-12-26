@@ -21,6 +21,10 @@ spring:
       idle-timeout: 600000
       max-lifetime: 1800000
 
+  flyway:
+    # Flyway creates these schemas if they are missing; the first is the default.
+    schemas: unicloud,audit
+
   jpa:
     hibernate:
       # The schema is owned by migrations; Hibernate only checks that it matches.
