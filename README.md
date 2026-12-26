@@ -30,6 +30,7 @@ client are **not implemented yet**; see [Planned](#planned).
   change status, statistics, username and email availability. Spring Boot 3.5, Spring Data JPA,
   PostgreSQL. Closed until authentication exists (see above).
 - **Deny-by-default security**: only the health check is public, and it shows only the status.
+  CSRF protection is on; the token is kept in a cookie, so the API keeps no session.
 - **Database migrations with Flyway**: the schema (`unicloud` and `audit`) is created on first
   start; Hibernate validates it against the entities at every start.
 - **Fail-fast configuration**: the application refuses to start without `DB_URL`,
@@ -72,6 +73,10 @@ Not implemented yet:
   In the Compose stacks this is the container's PostgreSQL superuser. There is no separate
   least-privilege runtime user.
 - The production stack serves plain HTTP on port 8080; there is no TLS.
+- **Databases created by the old `sql/init.sql` are not upgraded.** They have tables but no
+  Flyway history, so the application refuses to start on them and changes nothing. There is no
+  conversion of the old ENUM columns; start with an empty database. The Compose volume has a
+  new name, so the stacks do not reuse an old `unicloud-postgres-data` volume.
 - Base images are referenced by tag, not by digest.
 - Checkstyle, SpotBugs and the OWASP dependency check do not block the CI pipeline.
 - Parts of [docs/](docs/) describe an older state of the project.
