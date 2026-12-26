@@ -3,7 +3,9 @@
 #   docker compose -f docker-compose.yml -f docker-compose.dev.yml up
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up
 #
-# This file has no credentials and publishes no database port.
+# This file has no credentials and publishes no ports. Compose adds the ports of an
+# overlay to the ports of this file instead of replacing them, so each overlay
+# decides where its ports are published.
 # Compose interpolates every file before merging, so required variables
 # (${VAR:?}) belong in the overlay that needs them, not here.
 
@@ -27,8 +29,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    ports:
-      - "8080:8080"
     restart: unless-stopped
 
 volumes:

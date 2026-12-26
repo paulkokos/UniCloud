@@ -21,6 +21,7 @@ services:
       DB_USERNAME: dev_user
       DB_PASSWORD: dev_password
     ports:
+      - "127.0.0.1:8080:8080"
       - "127.0.0.1:5005:5005"  # Java debugger: never expose it beyond localhost
 
   adminer:

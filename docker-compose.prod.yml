@@ -28,6 +28,8 @@ services:
   backend:
     build:
       target: production
+    ports:
+      - "8080:8080"  # plain HTTP on every interface; see the README about TLS
     environment:
       DB_URL: jdbc:postgresql://postgres:5432/unicloud
       DB_USERNAME: ${DB_USERNAME:?Set DB_USERNAME}
