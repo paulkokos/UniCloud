@@ -22,6 +22,10 @@
 
 ## Overview
 
+> **Status: the REST API is closed.** Only `GET /api/actuator/health` is public, and it returns
+> only `{"status":"UP"}`. Every other request is refused (HTTP 403) until authentication is wired
+> in: no login, token or other authentication mechanism is configured yet.
+
 UniCloud is a desktop application that provides a unified interface for managing files across multiple cloud storage providers including Google Drive, OneDrive, and iCloud. Built with Spring Boot and JavaFX, it offers seamless file synchronization, management, and a consistent user experience across different cloud platforms.
 
 ## Features
@@ -134,7 +138,7 @@ Once started, you can access:
 | Service | URL | Credentials |
 |---------|-----|-------------|
 | Backend API | http://localhost:8080 | - |
-| API Health Check | http://localhost:8080/actuator/health | - |
+| API Health Check | http://localhost:8080/api/actuator/health | - |
 | Database Admin (Adminer) | http://localhost:8081 | user: `dev_user`, pass: `dev_password` |
 | Redis Commander | http://localhost:8082 | - |
 | Debug Port | localhost:5005 | For remote debugging |
@@ -290,7 +294,7 @@ mvn dependency-check:check
 
 ```bash
 # Health check
-curl http://localhost:8080/actuator/health
+curl http://localhost:8080/api/actuator/health
 
 # Get all users
 curl http://localhost:8080/api/users
