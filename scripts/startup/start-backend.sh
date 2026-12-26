@@ -8,13 +8,11 @@ cd "$(dirname "$0")/../.." || exit 1
 echo "Starting UniCloud Backend..."
 echo ""
 
-# Check if Docker PostgreSQL is running
-if ! docker ps | grep -q unicloud-postgres; then
-    echo "Docker PostgreSQL is not running!"
-    echo "Starting Docker services..."
-    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
-    echo "Waiting for PostgreSQL to be ready..."
-    sleep 5
+# Start the development PostgreSQL (or keep it running) and wait until it is healthy
+echo "Starting Docker PostgreSQL..."
+if ! docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --wait --wait-timeout 60 postgres; then
+    echo "PostgreSQL did not become healthy within 60 seconds"
+    exit 1
 fi
 
 echo "Docker PostgreSQL is running on port 5433"

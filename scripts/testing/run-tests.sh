@@ -32,7 +32,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --help)
-            echo "Usage: ./run-tests.sh [OPTIONS]"
+            echo "Usage: scripts/testing/run-tests.sh [OPTIONS]"
             echo ""
             echo "Options:"
             echo "  --skip-integration    Skip integration tests (unit tests only)"
@@ -41,10 +41,10 @@ while [[ $# -gt 0 ]]; do
             echo "  --help               Show this help message"
             echo ""
             echo "Examples:"
-            echo "  ./run-tests.sh                          # Run all tests"
-            echo "  ./run-tests.sh --skip-integration       # Run unit tests only"
-            echo "  ./run-tests.sh --coverage               # Run with coverage report"
-            echo "  ./run-tests.sh --module unicloud-backend # Run backend tests only"
+            echo "  scripts/testing/run-tests.sh                          # Run all tests"
+            echo "  scripts/testing/run-tests.sh --skip-integration       # Run unit tests only"
+            echo "  scripts/testing/run-tests.sh --coverage               # Run with coverage report"
+            echo "  scripts/testing/run-tests.sh --module unicloud-backend # Run backend tests only"
             exit 0
             ;;
         *)
