@@ -9,7 +9,7 @@ scripts/
 ├── startup/          # Application startup scripts
 ├── debug/            # Debugging scripts
 ├── testing/          # Test execution scripts
-└── utils/            # Utility and maintenance scripts
+└── utils/            # Version management
 ```
 
 ## Quick Reference
@@ -18,7 +18,7 @@ scripts/
 
 | Script | Description | Use Case |
 |--------|-------------|----------|
-| `start-backend.sh` | Start backend with Docker PostgreSQL | API development |
+| `start-backend.sh` | Start backend with Docker PostgreSQL (dev profile) | API development |
 | `start-backend-local.sh` | Start backend with local PostgreSQL | Development without Docker |
 | `start-desktop.sh` | Start JavaFX desktop application | UI development |
 | `start-fullstack.sh` | Start backend + desktop locally | Full stack development |
@@ -36,17 +36,18 @@ scripts/
 
 | Script | Description | Options |
 |--------|-------------|---------|
-| `run-tests.sh` | Run all tests with coverage | --skip-integration, --coverage, --module |
+| `run-tests.sh` | Unit and integration tests (`mvn clean verify`); integration tests need Docker | --skip-integration, --coverage, --module |
 
 ### Utility Scripts (`utils/`)
 
 | Script | Description | Usage |
 |--------|-------------|-------|
 | `set-version.sh` | Manage project version | patch/minor/major/release |
-| `build.sh` | Build all modules | - |
-| `compile.sh` | Compile without tests | - |
-| `deploy.sh` | Deploy application | - |
-| `database-setup.sh` | Initialize database | - |
+
+All scripts change to the repository root first, so you can call them from any directory.
+`start-backend.sh`, `start-fullstack.sh` and the debug scripts use the development database
+from `docker-compose.dev.yml`
+(localhost:5433); set `DB_URL`, `DB_USERNAME` and `DB_PASSWORD` to use another one.
 
 ## Usage Examples
 

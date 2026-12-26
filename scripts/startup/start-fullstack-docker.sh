@@ -2,6 +2,8 @@
 
 # UniCloud Full Stack Startup Script (All Docker)
 # This script starts backend in Docker + desktop locally
+# Run from the repository root, wherever the script is called from
+cd "$(dirname "$0")/../.." || exit 1
 
 echo "Starting UniCloud Full Stack (Docker Backend + Local Desktop)..."
 echo ""
@@ -13,25 +15,20 @@ if pgrep -f "spring-boot:run" > /dev/null; then
     sleep 2
 fi
 
-# Start Docker services (backend, postgres, redis)
+# Start Docker services (backend, postgres) and wait until they are healthy
+COMPOSE="docker compose -f docker-compose.yml -f docker-compose.dev.yml"
 echo "Starting Docker services..."
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
-
-# Wait for backend to be ready
-echo "Waiting for backend to start..."
-for i in {1..30}; do
-    if curl -s http://localhost:8080/actuator/health >/dev/null 2>&1; then
-        echo "Backend is ready at http://localhost:8080"
-        break
-    fi
-    sleep 1
-    echo -n "."
-done
+if ! $COMPOSE up -d --wait --wait-timeout 180; then
+    echo "The backend did not become healthy within 180 seconds. Logs:"
+    $COMPOSE logs --tail 50 backend
+    exit 1
+fi
+echo "Backend is ready at http://localhost:8080/api"
 echo ""
 
 # Show Docker logs
 echo "Backend logs:"
-docker logs unicloud-backend --tail 10
+$COMPOSE logs --tail 10 backend
 echo ""
 
 # Start desktop application
@@ -44,6 +41,6 @@ echo ""
 read -p "Stop Docker services? (y/N): " -n 1 -r
 echo
 if [[ $REPLY =~ ^[Yy]$ ]]; then
-    docker-compose -f docker-compose.yml -f docker-compose.dev.yml down
+    docker compose -f docker-compose.yml -f docker-compose.dev.yml down
     echo "Docker services stopped"
 fi

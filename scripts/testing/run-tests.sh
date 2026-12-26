@@ -32,7 +32,7 @@ while [[ $# -gt 0 ]]; do
             shift 2
             ;;
         --help)
-            echo "Usage: ./run-tests.sh [OPTIONS]"
+            echo "Usage: scripts/testing/run-tests.sh [OPTIONS]"
             echo ""
             echo "Options:"
             echo "  --skip-integration    Skip integration tests (unit tests only)"
@@ -41,10 +41,10 @@ while [[ $# -gt 0 ]]; do
             echo "  --help               Show this help message"
             echo ""
             echo "Examples:"
-            echo "  ./run-tests.sh                          # Run all tests"
-            echo "  ./run-tests.sh --skip-integration       # Run unit tests only"
-            echo "  ./run-tests.sh --coverage               # Run with coverage report"
-            echo "  ./run-tests.sh --module unicloud-backend # Run backend tests only"
+            echo "  scripts/testing/run-tests.sh                          # Run all tests"
+            echo "  scripts/testing/run-tests.sh --skip-integration       # Run unit tests only"
+            echo "  scripts/testing/run-tests.sh --coverage               # Run with coverage report"
+            echo "  scripts/testing/run-tests.sh --module unicloud-backend # Run backend tests only"
             exit 0
             ;;
         *)
@@ -68,19 +68,21 @@ if [ "$SKIP_INTEGRATION" = false ]; then
     echo ""
 fi
 
-# Build Maven test command
-MVN_CMD="mvn clean test"
+# Build Maven test command. Integration tests (*IT) run in the verify phase,
+# so "mvn test" stops before them.
+if [ "$SKIP_INTEGRATION" = true ]; then
+    MVN_CMD="mvn clean test"
+    echo -e "${YELLOW}Skipping integration tests${NC}"
+else
+    MVN_CMD="mvn clean verify"
+fi
 
 if [ -n "$MODULE" ]; then
-    MVN_CMD="$MVN_CMD -pl $MODULE"
+    # -am also builds the modules it depends on (unicloud-common)
+    MVN_CMD="$MVN_CMD -pl $MODULE -am"
     echo "Running tests for module: $MODULE"
 else
     echo "Running tests for all modules"
-fi
-
-if [ "$SKIP_INTEGRATION" = true ]; then
-    MVN_CMD="$MVN_CMD -DexcludedGroups=integration"
-    echo -e "${YELLOW}Skipping integration tests${NC}"
 fi
 
 if [ "$COVERAGE" = true ]; then
@@ -94,8 +96,8 @@ echo ""
 echo "─────────────────────────────────────────────────────"
 echo ""
 
-# Run tests
-cd "$(dirname "$0")"
+# Run tests from the repository root
+cd "$(dirname "$0")/../.." || exit 1
 $MVN_CMD
 
 TEST_EXIT_CODE=$?

@@ -2,593 +2,283 @@
 
 <div align="center">
 
-**Enterprise-grade multi-cloud file management system**
+**Multi-cloud file management: a work in progress**
 
 [![CI](https://github.com/paulkokos/UniCloud/workflows/UniCloud%20CI%20Pipeline/badge.svg)](https://github.com/paulkokos/UniCloud/actions)
 [![Release](https://img.shields.io/github/v/release/paulkokos/UniCloud)](https://github.com/paulkokos/UniCloud/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Version](https://img.shields.io/badge/version-0.1.0--SNAPSHOT-blue.svg)](https://semver.org/)
-[![Java](https://img.shields.io/badge/Java-17+-orange.svg)](https://openjdk.java.net/)
-[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.4-brightgreen.svg)](https://spring.io/projects/spring-boot)
-
+[![Java](https://img.shields.io/badge/Java-17-orange.svg)](https://openjdk.org/)
+[![Spring Boot](https://img.shields.io/badge/Spring%20Boot-3.5-brightgreen.svg)](https://spring.io/projects/spring-boot)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15-316192.svg)](https://www.postgresql.org/)
-[![Redis](https://img.shields.io/badge/Redis-7-DC382D.svg)](https://redis.io/)
-[![Docker](https://img.shields.io/badge/Docker-ready-2496ED.svg)](https://www.docker.com/)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](https://github.com/paulkokos/UniCloud/pulls)
-
-**[Documentation](https://github.com/paulkokos/UniCloud/wiki)** | **[Issues](https://github.com/paulkokos/UniCloud/issues)** | **[Project Board](https://github.com/users/paulkokos/projects/13)**
 
 </div>
 
 ## Overview
 
-UniCloud is a desktop application that provides a unified interface for managing files across multiple cloud storage providers including Google Drive, OneDrive, and iCloud. Built with Spring Boot and JavaFX, it offers seamless file synchronization, management, and a consistent user experience across different cloud platforms.
+UniCloud aims to manage files across several cloud storage providers (Google Drive, OneDrive,
+iCloud) from one place. Today it is a Spring Boot backend with user management, a PostgreSQL
+schema, a hardened container image and a CI pipeline. The cloud features, login and the desktop
+client are **not implemented yet**; see [Planned](#planned).
 
-## Features
+> **The REST API is closed.** Only `GET /api/actuator/health` is public, and it returns only
+> `{"status":"UP"}`. Every other request is refused (HTTP 403) until authentication is wired in:
+> no login, token or other authentication mechanism is configured yet.
 
-- **Unified Authentication** - Single sign-on for multiple cloud providers
-- **Cross-Platform File Management** - Manage files across Google Drive, OneDrive, and iCloud
-- **Real-Time Synchronization** - Keep your files in sync across all platforms
-- **Modern Desktop UI** - Intuitive JavaFX-based interface
-- **Secure Storage** - JWT authentication with OAuth 2.0 integration
-- **Storage Analytics** - Track usage across all connected accounts
-- **High Performance** - Built with Spring Boot and PostgreSQL
+## Implemented
 
-## Architecture
+- **User management REST API** (`/api/users`): list, get, search, create, update, delete,
+  change status, statistics, username and email availability. Spring Boot 3.5, Spring Data JPA,
+  PostgreSQL. Closed until authentication exists (see above).
+- **Deny-by-default security**: only the health check is public, and it shows only the status.
+  CSRF protection is on; the token is kept in a cookie, so the API keeps no session.
+- **Database migrations with Flyway**: the schema (`unicloud` and `audit`) is created on first
+  start; Hibernate validates it against the entities at every start.
+- **Fail-fast configuration**: the application refuses to start without `DB_URL`,
+  `DB_USERNAME` and `DB_PASSWORD`. The jar contains no credentials.
+- **Production container image** ([Dockerfile](Dockerfile)): multi-stage build, JRE-only Alpine
+  runtime, non-root user (uid 1001), the jar is read-only for that user, health check without
+  extra packages, and `java` runs as PID 1, so `docker stop` shuts it down gracefully.
+- **Docker Compose** stacks for development and production.
+- **Tests**: unit tests (JUnit 5, Mockito, H2, MockMvc with the real security rules) and
+  integration tests against a real PostgreSQL with [Testcontainers](https://testcontainers.com/).
+- **CI** on GitHub Actions: build, unit tests, integration tests, coverage, and a Docker
+  Compose run that waits for the backend to become healthy.
 
-### Technology Stack
+## Planned
 
-**Backend:**
-- Java 17
-- Spring Boot 3.4
-- Spring Security with JWT
-- Spring Data JPA
-- PostgreSQL 15
-- Redis 7 (caching & sessions)
-- Hibernate ORM
+Not implemented yet:
 
-**Frontend:**
-- JavaFX 17
-- FXML for UI layouts
+- **Login and authentication** (JWT). Code for JWT and an auth controller exists in the package
+  `com.unicloudapp`, but the application does not load it (see
+  [Known limitations](#known-limitations)).
+- **Cloud provider integration** (Google Drive, OneDrive, iCloud). Only the provider names and the
+  database tables exist.
+- **File synchronisation** between providers.
+- **Storage analytics**. Only an unused SQL function (`get_user_storage_stats`) exists.
+- **Email verification and password reset by email.** No email is sent.
+- **Desktop client.** The JavaFX module opens a window whose buttons only print to the console.
+- **Spring Boot 4.1** upgrade.
+- **Supply chain security**: image scanning, SBOM, signed images published to a registry.
+- **TLS** in front of the backend.
 
-**DevOps:**
-- Docker & Docker Compose
-- Maven (build tool)
-- Nginx (reverse proxy)
+## Known limitations
 
-### Project Structure
+- **No authentication**, so the API cannot be used outside the tests.
+- `POST /api/users/{id}/verify-email` marks the email as verified and activates the account
+  without checking a token.
+- **Two package roots**: the running application loads `com.unicloud.*`; the classes in
+  `com.unicloudapp.*` (JWT, auth controller, other entities) are compiled but never loaded.
+- **Spring Boot 3.5** is out of open-source support since June 2026.
+- The backend connects with the database user that owns the schema and runs the migrations.
+  In the Compose stacks this is the container's PostgreSQL superuser. There is no separate
+  least-privilege runtime user.
+- The production stack serves plain HTTP on port 8080; there is no TLS.
+- **Databases created by the old `sql/init.sql` are not upgraded.** They have tables but no
+  Flyway history, so the application refuses to start on them and changes nothing. There is no
+  conversion of the old ENUM columns; start with an empty database. The Compose volume has a
+  new name, so the stacks do not reuse an old `unicloud-postgres-data` volume.
+- Base images are referenced by tag, not by digest.
+- Checkstyle, SpotBugs and the OWASP dependency check do not block the CI pipeline.
+- Parts of [docs/](docs/) describe an older state of the project.
 
-```
-UniCloud/
-├── unicloud-backend/       # Spring Boot REST API
-│   ├── src/main/java/
-│   │   └── com/unicloud/backend/
-│   │       ├── config/     # Security, database config
-│   │       ├── controller/ # REST endpoints
-│   │       ├── service/    # Business logic
-│   │       └── repository/ # Data access layer
-│   └── src/main/resources/
-│       └── application.properties
-├── unicloud-common/        # Shared models & DTOs
-│   └── src/main/java/
-│       └── com/unicloud/common/
-│           ├── model/      # JPA entities
-│           └── dto/        # Data transfer objects
-├── unicloud-desktop/       # JavaFX desktop app
-│   └── src/main/java/
-│       └── com/unicloud/desktop/
-└── sql/                    # Database migrations
-```
-
-## Quick Start
+## Quick start
 
 ### Prerequisites
 
-- **Java 17+** ([OpenJDK](https://openjdk.org/) or [Oracle JDK](https://www.oracle.com/java/technologies/downloads/))
-- **Maven 3.8+** ([Download](https://maven.apache.org/download.cgi))
-- **Docker & Docker Compose** ([Install Docker](https://docs.docker.com/get-docker/))
-- **Git** ([Download](https://git-scm.com/downloads))
+- Java 17 or newer
+- Maven 3.8 or newer
+- Docker with Compose v2 (`docker compose`); integration tests and the stacks need it
 
-### Installation
+### Build and test
 
-1. **Clone the repository**
 ```bash
 git clone https://github.com/paulkokos/UniCloud.git
 cd UniCloud
+
+mvn clean verify                                  # unit + integration tests
+scripts/testing/run-tests.sh --skip-integration   # unit tests only, no Docker needed
 ```
 
-2. **Set up environment variables** (optional)
-```bash
-cp .env.template .env
-# Edit .env with your configuration
-nano .env
-```
-
-3. **Choose your development mode**
-
-#### Option A: Full Stack (Recommended for Development)
-```bash
-./start-fullstack.sh
-```
-This starts:
-- PostgreSQL in Docker (port 5433)
-- Backend locally with hot-reload (port 8080) - **debuggable**
-- Desktop application
-
-#### Option B: Backend Only
-```bash
-./start-backend.sh
-```
-Perfect for API development and testing.
-
-#### Option C: Docker Everything
-```bash
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
-```
-All services containerized.
-
-### Accessing Services
-
-Once started, you can access:
-
-| Service | URL | Credentials |
-|---------|-----|-------------|
-| Backend API | http://localhost:8080 | - |
-| API Health Check | http://localhost:8080/actuator/health | - |
-| Database Admin (Adminer) | http://localhost:8081 | user: `dev_user`, pass: `dev_password` |
-| Redis Commander | http://localhost:8082 | - |
-| Debug Port | localhost:5005 | For remote debugging |
-
-## Development
-
-### Available Scripts
-
-| Script | Description | Use Case |
-|--------|-------------|----------|
-| `./start-backend.sh` | Backend + Docker PostgreSQL | API development with debugging |
-| `./start-backend-local.sh` | Backend + Local PostgreSQL | Development without Docker |
-| `./start-desktop.sh` | Desktop app only | UI development |
-| `./start-fullstack.sh` | Backend + Desktop (local) | **Full development** (recommended) |
-| `./start-fullstack-docker.sh` | Backend (Docker) + Desktop | Testing production setup |
-| `./stop-backend.sh` | Stop backend services | Cleanup |
-
-### Building the Project
+### Development stack (Docker)
 
 ```bash
-# Build all modules
-mvn clean install
-
-# Build without tests
-mvn clean install -DskipTests
-
-# Build specific module
-mvn clean package -pl unicloud-backend
-
-# Run tests
-mvn test
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+curl http://localhost:8080/api/actuator/health    # {"status":"UP"}
 ```
 
-### Running in IDE
+| Service | Address | Notes |
+|---------|---------|-------|
+| Backend | http://localhost:8080/api | every endpoint except the health check returns 403 |
+| Health check | http://localhost:8080/api/actuator/health | public, status only |
+| PostgreSQL | 127.0.0.1:5433 | `dev_user` / `dev_password`, local throwaway database |
+| Adminer (database UI) | http://127.0.0.1:8081 | same credentials |
+| Java debugger | 127.0.0.1:5005 | |
 
-**IntelliJ IDEA / Eclipse / VS Code:**
+Stop it with `docker compose -f docker-compose.yml -f docker-compose.dev.yml down`
+(add `-v` to delete the development database as well).
 
-1. Import as Maven project
-2. Set Java SDK to 17+
-3. Run `UniCloudBackendApplication.java` for backend
-4. Run `UniCloudDesktopApplication.java` for desktop
-
-**Neovim:**
-```bash
-# Start backend with debug port
-mvn spring-boot:run -pl unicloud-backend \
-  -Dspring-boot.run.jvmArguments="-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:5005"
-```
-
-### Database Access
-
-**Docker PostgreSQL (port 5433):**
-```bash
-PGPASSWORD=dev_password psql -h localhost -p 5433 -U dev_user -d unicloud_dev
-```
-
-**Local PostgreSQL (port 5432):**
-```bash
-PGPASSWORD=dev_password psql -h localhost -p 5432 -U dev_user -d unicloud_dev
-```
-
-**View tables:**
-```sql
-\c unicloud_dev
-\dn  -- List schemas
-\dt unicloud.*  -- List tables in unicloud schema
-SELECT * FROM unicloud.users;
-```
-
-## Testing & CI/CD
-
-### Running Tests Locally
-
-**Quick Test Script:**
-```bash
-./run-tests.sh                    # Run all tests (unit + integration)
-./run-tests.sh --skip-integration # Unit tests only (faster)
-./run-tests.sh --coverage         # With code coverage report
-./run-tests.sh --module unicloud-backend  # Specific module
-```
-
-**Maven Commands:**
-```bash
-# Unit tests only
-mvn test
-
-# Integration tests (requires Docker)
-mvn verify
-
-# With code coverage
-mvn clean verify jacoco:report
-
-# Skip tests during build
-mvn clean install -DskipTests
-
-# Run specific test class
-mvn test -Dtest=UserServiceTest
-
-# Run specific test method
-mvn test -Dtest=UserServiceTest#testCreateUser
-```
-
-**View Coverage Report:**
-```bash
-# After running tests with coverage
-open unicloud-backend/target/site/jacoco/index.html
-```
-
-### Continuous Integration
-
-This project uses **GitHub Actions** for automated CI/CD pipeline.
-
-**Pipeline Jobs:**
-1. **Build & Compile** - Maven build validation
-2. **Unit Tests** - Fast, in-memory H2 database tests
-3. **Integration Tests** - Real PostgreSQL via TestContainers
-4. **Code Coverage** - JaCoCo reports with 40% minimum
-5. **Code Quality** - Checkstyle, SpotBugs, OWASP security scan
-6. **Docker Build** - Container image build & health check
-7. **Build Summary** - Consolidated results
-
-**Triggers:**
-- Push to `master`, `develop`, or `feature/**` branches
-- Pull requests to `master` or `develop`
-
-**View CI Status:**
-- Check the **Actions** tab in GitHub
-- Badge will show: ![CI Status](https://github.com/paulkokos/UniCloud/workflows/UniCloud%20CI%20Pipeline/badge.svg)
-
-**Coverage Reports:**
-- Uploaded to Codecov (if configured)
-- Available as workflow artifacts for 30 days
-- PR comments show coverage changes
-
-### Code Quality Tools
-
-**Checkstyle (Code Style):**
-```bash
-mvn checkstyle:check
-```
-
-**SpotBugs (Bug Detection):**
-```bash
-mvn spotbugs:check
-```
-
-**OWASP Dependency Check (Security):**
-```bash
-mvn dependency-check:check
-```
-
-### Manual API Testing
+### Backend on the host
 
 ```bash
-# Health check
-curl http://localhost:8080/actuator/health
-
-# Get all users
-curl http://localhost:8080/api/users
-
-# Create a user
-curl -X POST http://localhost:8080/api/users \
-  -H "Content-Type: application/json" \
-  -d '{
-    "username": "johndoe",
-    "email": "john@example.com",
-    "password": "SecurePass123",
-    "firstName": "John",
-    "lastName": "Doe"
-  }'
-
-# Get user by ID
-curl http://localhost:8080/api/users/{uuid}
+scripts/startup/start-backend.sh
 ```
 
-## Docker Deployment
+This starts the development PostgreSQL in Docker and the backend with Maven and the `dev`
+profile.
 
-### Development Environment
+| Script | What it does |
+|--------|--------------|
+| `scripts/startup/start-backend.sh` | Dev PostgreSQL in Docker + backend with Maven |
+| `scripts/startup/start-backend-local.sh` | Backend against a PostgreSQL on the host (port 5432) |
+| `scripts/startup/start-fullstack.sh` | Backend + desktop window |
+| `scripts/startup/start-fullstack-docker.sh` | Dev stack in Docker + desktop window |
+| `scripts/startup/start-desktop.sh` | Desktop window only |
+| `scripts/startup/stop-backend.sh` | Stops the backend and, optionally, the Docker services |
+| `scripts/debug/start-backend-debug.sh` | Backend with the debugger on 127.0.0.1:5005 |
+| `scripts/debug/start-backend-debug-suspend.sh` | Same, waits for the debugger before starting |
+| `scripts/testing/run-tests.sh` | Unit and integration tests (`--skip-integration`, `--module`, `--coverage`) |
+| `scripts/utils/set-version.sh` | Changes the project version |
+
+All scripts change to the repository root first, so they work from any directory. See
+[scripts/README.md](scripts/README.md) and [docs/debugging/](docs/debugging/).
+
+### Production stack (Docker)
 
 ```bash
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d
+cp .env.template .env      # set DB_USERNAME and DB_PASSWORD; never commit .env
+docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d --build --wait
 ```
 
-**Features:**
-- Hot reload enabled
-- Debug port exposed (5005)
-- Adminer & Redis Commander included
-- Development logging
+Compose refuses to start this stack without `DB_USERNAME` and `DB_PASSWORD`. PostgreSQL gets
+no published port, and the backend restarts automatically and has resource limits.
 
-### Production Environment
+## Configuration
+
+| Variable | Required | Meaning |
+|----------|----------|---------|
+| `DB_URL` | yes | JDBC URL, for example `jdbc:postgresql://postgres:5432/unicloud` |
+| `DB_USERNAME` | yes | Database user |
+| `DB_PASSWORD` | yes | Database password |
+| `SPRING_PROFILES_ACTIVE` | no | `dev` for more logging and SQL output; the default settings are the production settings |
+| `JAVA_OPTS` | no | JVM options for the container |
+
+There are no default credentials: without the three database variables the application stops
+at startup with a message that names the missing variable.
+
+## Container image
 
 ```bash
-docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+docker build -t unicloud-backend .
 ```
 
-**Features:**
-- Optimized JVM settings
-- SSL/TLS with Nginx
-- Health checks
-- Resource limits
-- Production logging
-- Monitoring with Filebeat
+- **Build stage**: `maven:3.9-eclipse-temurin-17` builds the backend and the common module.
+- **Runtime stage**: `eclipse-temurin:17-jre-alpine` with the jar only; no build tools, no curl.
+- Runs as `unicloudapp` (uid 1001); the jar belongs to root and cannot be modified.
+- `HEALTHCHECK` calls `/api/actuator/health` with BusyBox `wget` from the base image.
+- `ENTRYPOINT` uses `exec`, so `java` is PID 1, receives `SIGTERM` from `docker stop`, and
+  Spring Boot shuts down gracefully.
+- Logs go to stdout (`docker logs`); the application writes no files of its own.
 
-### Environment Variables
+## Testing
 
-Create a `.env` file in the project root:
+| Kind | Where | Runs with |
+|------|-------|-----------|
+| Unit tests (H2, Mockito, MockMvc) | `*Test.java` | `mvn test` |
+| Integration tests (PostgreSQL in Testcontainers) | `*IT.java`, tagged `integration` | `mvn verify` |
 
-```bash
-# Database
-DB_PASSWORD=your_secure_password
-REDIS_PASSWORD=your_redis_password
+The integration test starts the real application against an empty PostgreSQL: Flyway migration,
+schema validation, the health check, user create/read/list/delete as an authenticated test user,
+and anonymous requests refused.
 
-# JWT Configuration
-JWT_SECRET=your-256-bit-secret-key-min-32-chars
-JWT_EXPIRATION=86400
+Coverage report: `mvn clean verify`, then open `unicloud-backend/target/site/jacoco/index.html`.
 
-# OAuth 2.0 Credentials
-GOOGLE_CLIENT_ID=your_google_client_id
-GOOGLE_CLIENT_SECRET=your_google_client_secret
-MICROSOFT_CLIENT_ID=your_microsoft_client_id
-MICROSOFT_CLIENT_SECRET=your_microsoft_client_secret
-ICLOUD_CLIENT_ID=your_icloud_client_id
-ICLOUD_CLIENT_SECRET=your_icloud_client_secret
+## Continuous integration
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) runs on pushes to `master`, `develop` and
+`feature/**`, and on pull requests to `master` and `develop`:
+
+1. Build all modules
+2. Unit tests
+3. Integration tests (Testcontainers)
+4. Code coverage (JaCoCo)
+5. Code quality and security scans (Checkstyle, SpotBugs, OWASP; not blocking yet)
+6. Docker: build the dev stack, start it and wait until the backend is healthy, with a time limit
+7. Summary
+
+## Database
+
+Flyway migrations live in
+[unicloud-backend/src/main/resources/db/migration](unicloud-backend/src/main/resources/db/migration).
+Schema `unicloud`: `users`, `cloud_accounts`, `files`, `user_sessions`, `app_settings`; schema
+`audit`: `file_operations`. No users are seeded.
+
+## API
+
+All endpoints are below `/api` and need authentication, which is not available yet (see
+[Overview](#overview)).
+
+```
+GET    /api/actuator/health            public, returns {"status":"UP"}
+
+GET    /api/users                      list users
+GET    /api/users/{id}                 get user by id
+GET    /api/users/username/{username}  get user by username
+GET    /api/users/email/{email}        get user by email
+GET    /api/users/status/{status}      list users by status
+GET    /api/users/search?query=...     search by username or email
+POST   /api/users                      create user
+PUT    /api/users/{id}                 update user
+DELETE /api/users/{id}                 delete user
+POST   /api/users/{id}/verify-email    mark email as verified (see Known limitations)
+PUT    /api/users/{id}/status          change status
+GET    /api/users/stats                user statistics
+GET    /api/users/check-username/{u}   is the username available
+GET    /api/users/check-email/{e}      is the email available
 ```
 
-## Database Schema
+## Project structure
 
-### Main Entities
-
-**Users** (`unicloud.users`)
-- User authentication and profile information
-- Email verification and password reset tokens
-- Status management (ACTIVE, INACTIVE, SUSPENDED, PENDING_VERIFICATION)
-
-**Cloud Accounts** (`unicloud.cloud_accounts`)
-- OAuth tokens for cloud providers
-- Storage quota tracking
-- Provider-specific configurations
-
-**Files** (`unicloud.files`)
-- File metadata from all cloud providers
-- Hierarchical folder structure
-- Checksums for deduplication
-
-### Database Migrations
-
-SQL scripts are located in `sql/` directory:
-- `init.sql` - Initial schema
-- `dev-data.sql` - Development seed data
-- `test-data.sql` - Test fixtures
-- `prod-init.sql` - Production initialization
-
-## Security
-
-### Authentication Flow
-
-1. User registers/logs in via REST API
-2. Backend issues JWT token
-3. Client includes JWT in subsequent requests
-4. Optional OAuth 2.0 for cloud provider access
-
-### Security Features
-
-- BCrypt password hashing
-- JWT token-based authentication
-- OAuth 2.0 integration
-- CSRF protection disabled for API
-- Stateless session management
-- Secure token storage
-- SQL injection prevention (JPA)
-
-### Production Security Checklist
-
-- [ ] Change default passwords in `.env`
-- [ ] Generate secure JWT secret (256-bit minimum)
-- [ ] Enable HTTPS/SSL
-- [ ] Configure OAuth credentials
-- [ ] Set up firewall rules
-- [ ] Enable database backups
-- [ ] Review Spring Security configuration
-
-## Contributing
-
-We welcome contributions! Please follow these guidelines:
-
-1. **Fork the repository**
-2. **Create a feature branch**
-   ```bash
-   git checkout -b feature/amazing-feature
-   ```
-3. **Follow commit message guidelines**
-   - See [COMMIT_GUIDELINES.md](COMMIT_GUIDELINES.md)
-   - Format: `type: description` (e.g., `feat: add user authentication`)
-4. **Write tests for new features**
-5. **Ensure all tests pass**
-   ```bash
-   mvn test
-   ```
-6. **Submit a pull request**
-
-### Development Guidelines
-
-- Follow Java naming conventions
-- Use meaningful variable names
-- Add JavaDoc comments for public methods
-- Keep methods small and focused
-- Write unit tests for business logic
-- Use DTOs for API responses (never expose entities)
+```
+UniCloud/
+├── unicloud-backend/        Spring Boot REST API
+│   └── src/main/
+│       ├── java/com/unicloud/backend/   application, config, controller, service, repository
+│       └── resources/
+│           ├── application.yml          the only configuration file
+│           └── db/migration/            Flyway migrations
+├── unicloud-common/         JPA entities and DTOs (com.unicloud.common)
+├── unicloud-desktop/        JavaFX window (placeholder)
+├── scripts/                 startup, debug, testing and version scripts
+├── Dockerfile               production image
+├── Dockerfile.dev           development image (debugger enabled)
+├── docker-compose.yml       base services (no credentials)
+├── docker-compose.dev.yml   development overlay
+└── docker-compose.prod.yml  production overlay
+```
 
 ## Versioning
 
-This project follows **IEEE Semantic Versioning 2.0.0** (SemVer).
-
-### Version Format: `MAJOR.MINOR.PATCH[-SNAPSHOT]`
-
-- **MAJOR** - Incompatible API changes (0.x.x → 1.0.0)
-- **MINOR** - New features, backward compatible (0.1.x → 0.2.0)
-- **PATCH** - Bug fixes, backward compatible (0.1.0 → 0.1.1)
-- **SNAPSHOT** - Development version (not released)
-
-### Current Version: **0.1.0-SNAPSHOT**
-
-**Status**: Development phase
-- API may change without notice
-- Not recommended for production use
-- Version `1.0.0` will be the first stable release
-
-### Changing Version
-
-Use the provided script for version management:
+[Semantic Versioning](https://semver.org/). The current version is `0.1.0-SNAPSHOT`: the API may
+change, and the project is not ready for production use.
 
 ```bash
-# Increment patch (bug fix): 0.1.0 → 0.1.1
-./set-version.sh patch
-
-# Increment minor (new feature): 0.1.5 → 0.2.0
-./set-version.sh minor
-
-# Increment major (breaking changes): 0.5.2 → 1.0.0
-./set-version.sh major
-
-# Remove SNAPSHOT for release
-./set-version.sh release
-
-# Set specific version
-./set-version.sh 0.2.0-SNAPSHOT
+scripts/utils/set-version.sh patch     # 0.1.0 -> 0.1.1
+scripts/utils/set-version.sh minor     # 0.1.5 -> 0.2.0
+scripts/utils/set-version.sh release   # remove -SNAPSHOT
 ```
 
-### Release Process
+See [CHANGELOG.md](CHANGELOG.md) for the history.
 
-**For Development Releases (0.x.x):**
-1. Update version: `./set-version.sh minor` or `./set-version.sh patch`
-2. Test: `mvn clean verify`
-3. Commit: `git commit -am "chore: bump version to X.Y.Z"`
-4. Continue development
+## Contributing
 
-**For Production Release (1.0.0+):**
-1. Remove SNAPSHOT: `./set-version.sh release`
-2. Run all tests: `./run-tests.sh`
-3. Build: `mvn clean install`
-4. Create tag: `git tag -a vX.Y.Z -m "Release X.Y.Z"`
-5. Push: `git push && git push --tags`
-6. Bump to next SNAPSHOT: `./set-version.sh patch`
-
-### Version History
-
-See [CHANGELOG.md](CHANGELOG.md) for detailed version history and [Releases](https://github.com/paulkokos/UniCloud/releases) for download links.
-
-## API Documentation
-
-### User Management
-
-**Endpoints:**
-
-```
-GET    /api/users              - Get all users
-GET    /api/users/{id}         - Get user by ID
-GET    /api/users/username/{username} - Get user by username
-GET    /api/users/email/{email} - Get user by email
-POST   /api/users              - Create new user
-PUT    /api/users/{id}         - Update user
-DELETE /api/users/{id}         - Delete user
-POST   /api/users/{id}/verify-email - Verify email
-PUT    /api/users/{id}/status  - Update user status
-GET    /api/users/stats        - Get user statistics
-```
-
-**Request/Response Examples:**
-
-See API documentation at `/api-docs` (when Swagger is configured)
-
-## Troubleshooting
-
-### Common Issues
-
-**Port 8080 already in use:**
-```bash
-lsof -ti:8080 | xargs kill -9
-```
-
-**Backend won't connect to database:**
-```bash
-# Check Docker PostgreSQL
-docker ps | grep postgres
-docker logs unicloud-postgres
-
-# Restart services
-docker-compose -f docker-compose.yml -f docker-compose.dev.yml restart
-```
-
-**Maven build fails:**
-```bash
-# Clean and rebuild
-mvn clean install -U
-
-# Skip tests if needed
-mvn clean install -DskipTests
-```
-
-**Desktop app won't start:**
-```bash
-# Verify Java version (needs 17+)
-java -version
-
-# Check JavaFX
-mvn javafx:run -pl unicloud-desktop
-```
+See [.github/CONTRIBUTING.md](.github/CONTRIBUTING.md) and
+[docs/setup/COMMIT_GUIDELINES.md](docs/setup/COMMIT_GUIDELINES.md). Run `mvn clean verify`
+before opening a pull request.
 
 ## License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+MIT, see [LICENSE](LICENSE).
 
-## Team
+## Author
 
-- **Paul Kokos** - *Lead Developer* - [@paulkokos](https://github.com/paulkokos)
-
-## Acknowledgments
-
-- Spring Boot team for the excellent framework
-- PostgreSQL community
-- OpenJFX team for JavaFX support
-
----
-
-<div align="center">
-
-**Made with care by the UniCloud Team**
-
-[Report Bug](https://github.com/paulkokos/UniCloud/issues) · [Request Feature](https://github.com/paulkokos/UniCloud/issues)
-
-</div>
-
-
-
-
-
-
+- **Paul Kokos** - [@paulkokos](https://github.com/paulkokos)
