@@ -32,7 +32,6 @@ spring:
     properties:
       hibernate:
         default_schema: unicloud
-        connection.provider_disables_autocommit: true
         jdbc:
           batch_size: 25
         order_inserts: true

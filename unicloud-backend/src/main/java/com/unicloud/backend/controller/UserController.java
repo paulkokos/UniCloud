@@ -16,7 +16,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
-@RequestMapping("/api/users")
+// The servlet context path already adds /api, so the full path is /api/users.
+@RequestMapping("/users")
 public class UserController {
 
   @Autowired

@@ -31,7 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 class SecurityConfigTest {
 
     private static final String CONTEXT_PATH = "/api";
-    private static final String USERS_URL = CONTEXT_PATH + "/api/users";
+    private static final String USERS_URL = CONTEXT_PATH + "/users";
 
     @Autowired
     private MockMvc mockMvc;
