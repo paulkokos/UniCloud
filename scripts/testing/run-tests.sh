@@ -68,19 +68,21 @@ if [ "$SKIP_INTEGRATION" = false ]; then
     echo ""
 fi
 
-# Build Maven test command
-MVN_CMD="mvn clean test"
+# Build Maven test command. Integration tests (*IT) run in the verify phase,
+# so "mvn test" stops before them.
+if [ "$SKIP_INTEGRATION" = true ]; then
+    MVN_CMD="mvn clean test"
+    echo -e "${YELLOW}Skipping integration tests${NC}"
+else
+    MVN_CMD="mvn clean verify"
+fi
 
 if [ -n "$MODULE" ]; then
-    MVN_CMD="$MVN_CMD -pl $MODULE"
+    # -am also builds the modules it depends on (unicloud-common)
+    MVN_CMD="$MVN_CMD -pl $MODULE -am"
     echo "Running tests for module: $MODULE"
 else
     echo "Running tests for all modules"
-fi
-
-if [ "$SKIP_INTEGRATION" = true ]; then
-    MVN_CMD="$MVN_CMD -DexcludedGroups=integration"
-    echo -e "${YELLOW}Skipping integration tests${NC}"
 fi
 
 if [ "$COVERAGE" = true ]; then
@@ -94,8 +96,8 @@ echo ""
 echo "─────────────────────────────────────────────────────"
 echo ""
 
-# Run tests
-cd "$(dirname "$0")"
+# Run tests from the repository root
+cd "$(dirname "$0")/../.." || exit 1
 $MVN_CMD
 
 TEST_EXIT_CODE=$?
