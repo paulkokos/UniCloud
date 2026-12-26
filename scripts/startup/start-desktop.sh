@@ -7,7 +7,7 @@ echo "Starting UniCloud Desktop Application..."
 echo ""
 
 # Check if backend is running
-if ! curl -s http://localhost:8080/actuator/health >/dev/null 2>&1; then
+if ! curl -s http://localhost:8080/api/actuator/health >/dev/null 2>&1; then
     echo "Backend is not running!"
     echo ""
     read -p "Start backend first? (Y/n): " -n 1 -r

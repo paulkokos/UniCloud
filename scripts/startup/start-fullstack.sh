@@ -14,7 +14,7 @@ cd "$PROJECT_ROOT"
 # Check if Docker PostgreSQL is running
 if ! docker ps | grep -q unicloud-postgres; then
     echo "Starting Docker PostgreSQL..."
-    docker-compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+    docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres
     echo "Waiting for PostgreSQL to be ready..."
     sleep 5
 fi
@@ -24,13 +24,17 @@ echo ""
 
 # Start backend in background
 echo "Starting Backend API..."
-mvn spring-boot:run -pl unicloud-backend > /tmp/unicloud-backend.log 2>&1 &
+# Development database from docker-compose.dev.yml (throwaway local values)
+export DB_URL="${DB_URL:-jdbc:postgresql://localhost:5433/unicloud_dev}"
+export DB_USERNAME="${DB_USERNAME:-dev_user}"
+export DB_PASSWORD="${DB_PASSWORD:-dev_password}"
+mvn spring-boot:run -pl unicloud-backend -Dspring-boot.run.profiles=dev > /tmp/unicloud-backend.log 2>&1 &
 BACKEND_PID=$!
 
 # Wait for backend to be ready
 echo "Waiting for backend to start..."
 for i in {1..30}; do
-    if curl -s http://localhost:8080/actuator/health >/dev/null 2>&1; then
+    if curl -s http://localhost:8080/api/actuator/health >/dev/null 2>&1; then
         echo "Backend is ready at http://localhost:8080"
         break
     fi

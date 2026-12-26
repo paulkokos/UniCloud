@@ -2,6 +2,8 @@
 
 # UniCloud Backend Stop Script
 # This script stops the Spring Boot backend
+# Run from the repository root, wherever the script is called from
+cd "$(dirname "$0")/../.." || exit 1
 
 echo "Stopping UniCloud Backend..."
 
@@ -14,11 +16,11 @@ else
 fi
 
 # Optionally stop Docker services
-read -p "Stop Docker services (PostgreSQL, Redis)? (y/N): " -n 1 -r
+read -p "Stop Docker services (PostgreSQL)? (y/N): " -n 1 -r
 echo
 if [[ $REPLY =~ ^[Yy]$ ]]; then
     echo "Stopping Docker services..."
-    docker-compose -f docker-compose.yml -f docker-compose.dev.yml down
+    docker compose -f docker-compose.yml -f docker-compose.dev.yml down
     echo "Docker services stopped"
 fi
 

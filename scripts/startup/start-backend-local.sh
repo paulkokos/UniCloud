@@ -76,7 +76,7 @@ fi
 echo "Building and starting Spring Boot backend with LOCAL PostgreSQL..."
 echo "   Database: localhost:5432/unicloud_dev"
 echo "   URL: http://localhost:8080"
-echo "   Health: http://localhost:8080/actuator/health"
+echo "   Health: http://localhost:8080/api/actuator/health"
 echo "   API: http://localhost:8080/api/users"
 echo ""
 echo "Press Ctrl+C to stop"
