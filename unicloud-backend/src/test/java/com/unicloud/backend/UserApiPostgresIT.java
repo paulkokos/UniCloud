@@ -1,6 +1,7 @@
 package com.unicloud.backend;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -81,7 +82,7 @@ class UserApiPostgresIT {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[?(@.id == '" + id + "')]").exists());
 
-        mockMvc.perform(api(delete(USERS_URL + "/" + id)).with(user("test-user")))
+        mockMvc.perform(api(delete(USERS_URL + "/" + id)).with(user("test-user")).with(csrf()))
                 .andExpect(status().isNoContent());
 
         assertThat(userRepository.findById(UUID.fromString(id))).isEmpty();
@@ -95,7 +96,8 @@ class UserApiPostgresIT {
                 .andExpect(status().isForbidden());
         mockMvc.perform(api(get(USERS_URL + "/" + id)))
                 .andExpect(status().isForbidden());
-        mockMvc.perform(api(delete(USERS_URL + "/" + id)))
+        // With a valid CSRF token, so the request is refused for missing authentication
+        mockMvc.perform(api(delete(USERS_URL + "/" + id)).with(csrf()))
                 .andExpect(status().isForbidden());
 
         assertThat(userRepository.findById(UUID.fromString(id))).isPresent();
@@ -109,6 +111,7 @@ class UserApiPostgresIT {
 
         String response = mockMvc.perform(api(post(USERS_URL))
                         .with(user("test-user"))
+                        .with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
