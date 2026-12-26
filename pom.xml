@@ -22,6 +22,9 @@
         <java.version>17</java.version>
         <maven.compiler.source>17</maven.compiler.source>
         <maven.compiler.target>17</maven.compiler.target>
+        <!-- Keep parameter names, needed by Spring for @PathVariable/@RequestParam
+             without an explicit name (same as spring-boot-starter-parent) -->
+        <maven.compiler.parameters>true</maven.compiler.parameters>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <spring-boot.version>3.5.16</spring-boot.version>
         <javafx.version>17</javafx.version>
@@ -57,6 +60,13 @@
     <build>
         <pluginManagement>
             <plugins>
+                <!-- Compiler: pinned, so the build does not depend on the Maven version's default -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <version>3.16.0</version>
+                </plugin>
+
                 <!-- Surefire - Unit Tests -->
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
@@ -74,6 +84,9 @@
                     <version>${maven-failsafe.version}</version>
                     <configuration>
                         <groups>integration</groups>
+                        <!-- Use the compiled classes, not the repackaged Spring Boot jar
+                             (same setting as spring-boot-starter-parent) -->
+                        <classesDirectory>${project.build.outputDirectory}</classesDirectory>
                     </configuration>
                     <executions>
                         <execution>
