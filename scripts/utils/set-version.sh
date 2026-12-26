@@ -5,6 +5,9 @@
 
 set -e  # Exit on error
 
+# Run from the repository root, wherever the script is called from
+cd "$(dirname "$0")/../.." || exit 1
+
 # Colors
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
@@ -23,7 +26,7 @@ echo ""
 
 # If no argument, show help
 if [ $# -eq 0 ]; then
-    echo "Usage: ./set-version.sh [VERSION|COMMAND]"
+    echo "Usage: scripts/utils/set-version.sh [VERSION|COMMAND]"
     echo ""
     echo "Commands:"
     echo "  patch         Increment patch version (0.1.0 → 0.1.1)"
