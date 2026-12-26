@@ -107,32 +107,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: build
 
-    # Services που τρέχουν παράλληλα με το test
-    services:
-      postgres:
-        image: postgres:15-alpine
-        env:
-          POSTGRES_DB: unicloud_test
-          POSTGRES_USER: test_user
-          POSTGRES_PASSWORD: test_password
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 5432:5432
-
-      redis:
-        image: redis:7-alpine
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
-
+    # The integration tests start their own PostgreSQL with Testcontainers.
     steps:
     - name: Checkout Code
       uses: actions/checkout@v4
@@ -144,20 +119,8 @@ jobs:
         distribution: 'temurin'
         cache: maven
 
-    - name: Wait for Services
-      run: |
-        echo "Waiting for PostgreSQL..."
-        timeout 30 bash -c 'until pg_isready -h localhost -p 5432; do sleep 1; done'
-        echo "PostgreSQL is ready!"
-
     - name: Run Integration Tests
       run: mvn verify -Dgroups=integration
-      env:
-        SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/unicloud_test
-        SPRING_DATASOURCE_USERNAME: test_user
-        SPRING_DATASOURCE_PASSWORD: test_password
-        SPRING_REDIS_HOST: localhost
-        SPRING_REDIS_PORT: 6379
 
     - name: Publish Integration Test Results
       uses: EnricoMi/publish-unit-test-result-action@v2

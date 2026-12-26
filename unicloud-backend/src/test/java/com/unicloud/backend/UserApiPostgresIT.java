@@ -46,11 +46,13 @@ class UserApiPostgresIT {
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:15-alpine");
 
+    // Dynamic properties win over environment variables such as SPRING_DATASOURCE_URL,
+    // so the test always uses this container.
     @DynamicPropertySource
     static void databaseProperties(DynamicPropertyRegistry registry) {
-        registry.add("DB_URL", POSTGRES::getJdbcUrl);
-        registry.add("DB_USERNAME", POSTGRES::getUsername);
-        registry.add("DB_PASSWORD", POSTGRES::getPassword);
+        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.username", POSTGRES::getUsername);
+        registry.add("spring.datasource.password", POSTGRES::getPassword);
     }
 
     @Autowired
